@@ -4056,5 +4056,31 @@ html, body { touch-action: manipulation; }
 })();
 
 </script>
+<script>
+(function(){
+  var DATA=[
+   ['アニマと術','ボンダイルでは、あらゆるものにアニマが宿っていると考えられている。術を使うのはごくふつうのことで、使えない人のほうがめずらしい。属性は水・炎・樹・石・獣・音の6つ。畑に水を引いたり、火をおこしたり、重い石を動かしたりと、術は毎日の暮らしの道具でもある。'],
+   ['暮らしとディガー','中世ファンタジーのような島で、主食はパンとあたたかいスープ。おにぎりはなく、まるいパンが親しまれている。遺跡や古い道具を掘り出す「ディガー」という仕事があり、見つけたものは術士のもとへ持ちこんで調べてもらう。'],
+   ['酒場','ゆったりした時間が流れる、分厚い木のカウンターとあたたかい灯りの店。干し肉とチーズ、麦のお酒。夜になると歌い手が歌い、終わったあとの拍手の前の静けさが好まれる。'],
+   ['国のかたち','王家、貴族、領主、庶民、そして騎士団や軍。武器は体術・剣・斧・弓・槍・杖。家族の結びつきはシンパシーでつながるといわれる。'],
+   ['子どもと信じるもの','子どもたちはおにごっこ、かくれんぼ、穴掘りで遊び、術で水のあわや火花、音を出して遊ぶ。特定の神さまはいなくて、自然への感謝を大切にする。雲の形やお茶の葉、風で占うおまじないも身近にある。ペットは犬や猫、鳥。'],
+   ['ナイツ家','ウィル：財をなしたディガー。杖をつき、「わし」「〜じゃ」と話す。\nコーデリア：ウィルの家族で、リッチの母。「ふふ」と笑う。\nリッチ：「俺」と名乗る。口ぐせは「金はないけどリッチだぜ！」。\nディアナ：ジニーの母。やさしく、食事の時間には鐘を鳴らす。\nジニー：見習いディガー。テーマ曲は「小さな冒険者」。']
+  ];
+  function add(){
+    var s=document.getElementById('screen-lore'); if(!s||document.getElementById('lore-bp'))return;
+    var host=s.querySelector('.panel-wrap')||s;
+    var box=document.createElement('div'); box.id='lore-bp';
+    DATA.forEach(function(d){
+      var sec=document.createElement('div'); sec.className='sec';
+      var h=document.createElement('div'); h.className='panel-title'; h.style.fontSize='1.05em'; h.textContent=d[0];
+      var p=document.createElement('p'); p.style.whiteSpace='pre-line'; p.style.lineHeight='1.7'; p.style.margin='6px 0 14px'; p.textContent=d[1];
+      sec.appendChild(h); sec.appendChild(p); box.appendChild(sec);
+    });
+    var back=host.querySelector('button');
+    if(back&&back.parentNode===host){host.insertBefore(box,back);}else{host.appendChild(box);}
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',add);else add();
+})();
+</script>
 </body>
 </html>
