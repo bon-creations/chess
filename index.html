@@ -439,6 +439,9 @@ html, body { touch-action: manipulation; }
 #tools { display: flex !important; flex-direction: column; gap: 6px; padding: 2px 8px calc(2px + env(safe-area-inset-bottom)); }
 #tools .tg-main { display: grid; grid-template-columns: 1.15fr 1.15fr .9fr; gap: 6px; }
 #tools .tg-sub { display: flex; gap: 8px; align-items: stretch; }
+#tools .tg-opt { display: flex; gap: 5px; margin-top: 5px; }
+#tools .tg-opt .tool { flex: 1 1 0; min-width: 0; min-height: 34px; font-size: 12px; background: rgba(0,0,0,.35); border-color: rgba(216,180,90,.35); }
+#tools .tool.off { opacity: .45; }
 #tools .tg-aux { display: flex; gap: 5px; flex: 0 0 auto; }
 #tools .tg-end { display: flex; gap: 5px; flex: 1 1 auto; padding-left: 8px; border-left: 1px solid rgba(216,180,90,.3); }
 #tools .tg-end .tool, #tools .tg-aux .tool { flex: 1 1 0; min-width: 0; }
@@ -658,6 +661,11 @@ html, body { touch-action: manipulation; }
         <button class="tool tool-mika" id="btn-mika">ミカのヒント</button>
         <button class="tool tool-main" id="btn-hint">おすすめの一手</button>
         <button class="tool tool-main" id="btn-undo">待った</button>
+      </div>
+      <div class="tg-opt">
+        <button class="tool" id="btn-redo">やり直す</button>
+        <button class="tool" id="btn-flip">盤を回す</button>
+        <button class="tool" id="btn-hl">動ける所: ON</button>
       </div>
       <div class="tg tg-sub">
         <div class="tg-aux">
@@ -2970,6 +2978,10 @@ html, body { touch-action: manipulation; }
 
   /* ---------- 盤面 ---------- */
   var boardEl = $('board'), cells = [];
+  var UI = { flip: false, hl: true };
+  try { var _u = JSON.parse(localStorage.getItem('megalith.ui.v1') || '{}'); UI.flip = !!_u.flip; UI.hl = _u.hl !== false; } catch (e) {}
+  function saveUI() { try { localStorage.setItem('megalith.ui.v1', JSON.stringify(UI)); } catch (e) {} }
+  function viewFlip() { return (G.me === 'b') !== UI.flip; }
   var flipped = false;
   function buildBoard(flip) {
     flipped = !!flip;
@@ -3023,7 +3035,7 @@ html, body { touch-action: manipulation; }
       var cls = c._base;
       if (G.last && (G.last.from === i || G.last.to === i)) cls += ' last';
       if (G.sel === i) cls += ' sel';
-      if (G.targets[i]) cls += ' target' + (G.targets[i][0].capture ? ' cap' : '');
+      if (UI.hl && G.targets[i]) cls += ' target' + (G.targets[i][0].capture ? ' cap' : '');
       if (i === kingSq) cls += ' check-king';
       if (G.hint && G.hint.from === i) cls += ' hint-from';
       if (G.hint && G.hint.to === i) cls += ' hint-to';
@@ -3070,6 +3082,7 @@ html, body { touch-action: manipulation; }
     var u = $('btn-undo'), can = G.phase === 'play' && !gs.over && !G.busy && G.stack && G.stack.length > 0 && !(G.mode === 'bon' && G.undoLeft != null && G.undoLeft <= 0);
     u.classList.toggle('off', !can);
     u.setAttribute('aria-disabled', can ? 'false' : 'true');
+    var rd = $('btn-redo'); rd.hidden = !!G.tut || G.mode === 'bon'; rd.classList.toggle('off', !(G.phase === 'play' && !gs.over && !G.busy && G.redo && G.redo.length));
   }
   function setFace(id, key) {
     var el = $(id);
@@ -3265,7 +3278,7 @@ html, body { touch-action: manipulation; }
   function doMove(m) {
     try {
       hideMika();
-      G.stack.push({ gs: G.gs, capW: G.capW.slice(), capB: G.capB.slice(), last: G.last });
+      G.stack.push({ gs: G.gs, capW: G.capW.slice(), capB: G.capB.slice(), last: G.last }); G.redo = [];
       G.gs = C.play(G.gs, m);
       recordCapture(m);
       G.last = m; G.sel = -1; G.targets = {}; G.pop = m.to;
@@ -3569,7 +3582,7 @@ html, body { touch-action: manipulation; }
   /* ---------- モード開始 ---------- */
   function resetGameVars(mode) {
     G.mode = mode; G.sel = -1; G.targets = {}; G.last = null; G.hint = null; G.tut = null; G.tutDone = null;
-    G.pulse = null; G.pop = -1; G.busy = false; G.stack = []; G.capW = []; G.capB = [];
+    G.pulse = null; G.pop = -1; G.busy = false; G.stack = []; G.redo = []; G.capW = []; G.capB = [];
     G.marks = {}; G.mikaOpen = false; G.recorded = false; lastQuipPly = -9; $('quip').hidden = true; G.overHandled = false; G.fresh = []; G.bonRes = null; G.hintLeft = null; G.undoLeft = null;
     $('banner').className = 'banner';
     closeModal('modal-result'); closeModal('modal-promo');
@@ -3614,7 +3627,7 @@ html, body { touch-action: manipulation; }
     if (SND) SND.setOppTrack(G.opp.track);
     G.phase = 'play';
     G.gs = C.startState();
-    buildBoard(G.me === 'b');
+    buildBoard(viewFlip());
     A.setPieceSet(G.mode === 'bon' ? 'bon' : SV.settings().pieceSet);   // BONモードの対局は、駒はBON PIECES固定
     gameDlg.clear(); showGameDialog(false);
     showScreen('screen-game');
@@ -4027,6 +4040,7 @@ html, body { touch-action: manipulation; }
     if (G.gs.over) { toast('対局は終わっています。'); return; }
     if (G.mode === 'bon' && G.undoLeft != null && G.undoLeft <= 0) { toast('BONモードの待ったは、1局に' + BON_UNDOS + '回までだよ。'); return; }
     var s = G.stack.pop();
+    if (s && G.mode !== 'bon') { (G.redo = G.redo || []).push({ gs: G.gs, capW: G.capW.slice(), capB: G.capB.slice(), last: G.last }); }
     if (!s) { toast('まだ戻せる手がないよ。自分が1手指してから使えるよ。'); return; }
     if (G.mode === 'bon' && G.undoLeft != null) { G.undoLeft--; assistLabels(); }
     G.gs = s.gs; G.capW = s.capW; G.capB = s.capB; G.last = s.last;
@@ -4035,11 +4049,31 @@ html, body { touch-action: manipulation; }
     render(); updateStatus();
   }
 
+  function redo() {
+    if (G.phase !== 'play' || !G.gs || G.busy || G.gs.over || G.mode === 'bon') return;
+    var r = G.redo && G.redo.pop();
+    if (!r) { toast('やり直せる手がないよ。待ったしたあとに使えるよ。'); return; }
+    G.stack.push({ gs: G.gs, capW: G.capW.slice(), capB: G.capB.slice(), last: G.last });
+    G.gs = r.gs; G.capW = r.capW; G.capB = r.capB; G.last = r.last;
+    G.sel = -1; G.targets = {}; clearHint(); hideMika();
+    msg('やり直したよ。ひとつ進めたよ。');
+    render(); updateStatus();
+  }
+  function applyUI() {
+    $('btn-hl').textContent = '動ける所: ' + (UI.hl ? 'ON' : 'OFF');
+    if (flipped !== viewFlip()) { buildBoard(viewFlip()); cells.forEach(function (c) { c._pk = ''; }); }
+    fitBoard(); if (G.gs) render();
+  }
+  function bindUI() {
+    $('btn-redo').onclick = redo;
+    $('btn-flip').onclick = function () { UI.flip = !UI.flip; saveUI(); applyUI(); };
+    $('btn-hl').onclick = function () { UI.hl = !UI.hl; saveUI(); applyUI(); };
+  }
   /* ---------- 起動 ---------- */
   function init() {
     A.setPieceSet(SV.settings().pieceSet);
-    buildBoard(false);
-    bind();
+    buildBoard(viewFlip());
+    bind(); bindUI(); applyUI();
     bindSound();
     fitBoard();
     if (SV.note() === 'broken') toast('保存データが壊れていたため、新しく始めました（元のデータは退避してあります）。');
